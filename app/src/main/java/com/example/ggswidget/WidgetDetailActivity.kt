@@ -78,12 +78,14 @@ class WidgetDetailActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        WalltakerWebSocketService.startIfConfigured(this)
         loadPreviewImage()
         updateReactionState()
     }
 
     override fun onPause() {
-        previewVideo.pause()
+        if (::previewVideo.isInitialized) previewVideo.pause()
         super.onPause()
     }
 
@@ -92,9 +94,9 @@ class WidgetDetailActivity : Activity() {
         saveTitlePref(this, appWidgetId, linkId)
         saveCheckedPref(this, appWidgetId, if (cropCheckBox.isChecked) 1 else 0)
 
-        WalltakerWebSocketService.start(this)
+        val started = WalltakerWebSocketService.start(this)
         updateAppWidget(this, appWidgetId)
-        showToast("Widget updated")
+        showToast(if (started) "Widget updated" else getString(R.string.connection_start_failed))
     }
 
     private fun loadPreviewImage() {

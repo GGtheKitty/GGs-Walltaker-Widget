@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.Toast
 import com.example.ggswidget.databinding.ImageWidgetConfigureBinding
 
 /**
@@ -29,7 +30,9 @@ class ImageWidgetConfigureActivity : Activity() {
         val widgetLinkID = appWidgetLinkId.text.toString()
         saveTitlePref(context, appWidgetId, widgetLinkID)
 
-        WalltakerWebSocketService.start(context)
+        if (!WalltakerWebSocketService.start(context)) {
+            Toast.makeText(context, R.string.connection_start_failed, Toast.LENGTH_LONG).show()
+        }
 
         updateAppWidget(context, appWidgetId)
 

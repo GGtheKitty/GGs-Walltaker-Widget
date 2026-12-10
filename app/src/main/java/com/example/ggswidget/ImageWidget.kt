@@ -18,7 +18,7 @@ class ImageWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        WalltakerWebSocketService.start(context)
+        WalltakerWebSocketService.refreshIfRunning()
         // There may be multiple widgets active, so update all of them
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetId)
@@ -30,7 +30,7 @@ class ImageWidget : AppWidgetProvider() {
         GifWidgetAnimator.stop(appWidgetIds)
         VideoWidgetAnimator.stop(appWidgetIds)
         Preferences.deletePrefs(context, appWidgetIds)
-        WalltakerWebSocketService.start(context)
+        WalltakerWebSocketService.refreshIfRunning()
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -41,12 +41,6 @@ class ImageWidget : AppWidgetProvider() {
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         updateAppWidget(context, appWidgetId)
-    }
-
-    override fun onEnabled(context: Context) {
-        // Enter relevant functionality for when the first widget is created
-        WalltakerWebSocketService.start(context)
-
     }
 
     override fun onDisabled(context: Context) {
@@ -60,9 +54,13 @@ class ImageWidget : AppWidgetProvider() {
         super.onReceive(context, intent)
 
         when (intent.action) {
-            ACTION_UPDATE_WIDGET,
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                // Target 34 permits these recovery starts, but device restrictions may still deny them.
+                WalltakerWebSocketService.startIfConfigured(context)
+                refreshWidgetsAndConnection(context)
+            }
+            ACTION_UPDATE_WIDGET,
             Intent.ACTION_USER_UNLOCKED,
             AppWidgetManager.ACTION_APPWIDGET_RESTORED -> {
                 refreshWidgetsAndConnection(context)
@@ -78,7 +76,6 @@ class ImageWidget : AppWidgetProvider() {
             return
         }
 
-        WalltakerWebSocketService.start(context)
         onUpdate(context, appWidgetManager, appWidgetIds)
     }
 

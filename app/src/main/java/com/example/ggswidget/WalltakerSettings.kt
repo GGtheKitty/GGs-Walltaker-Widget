@@ -6,7 +6,7 @@ import androidx.preference.PreferenceManager
 object WalltakerSettings {
     const val BASE_URL_KEY = "walltakerBaseUrl"
     const val API_KEY_KEY = "walltakerApiKey"
-    const val DEFAULT_BASE_URL = "https://walltaker.joi.how"
+    const val DEFAULT_BASE_URL = "https://www.walltaker.com"
 
     fun baseUrl(context: Context): String {
         val savedUrl = PreferenceManager.getDefaultSharedPreferences(context)

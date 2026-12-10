@@ -19,11 +19,11 @@
   <string name="attachment_summary_off">Only download attachments when manually requested</string>
   <string name="general_header">General</string>
   <string name="walltaker_url_title">Walltaker URL</string>
-  <string name="default_walltaker_url">https://walltaker.joi.how</string>
+  <string name="default_walltaker_url">https://www.walltaker.com</string>
   <string name="instructions">Instructions</string>
   <string name="instructionslist">1. Add the Walltaker Widget to your home screen\n2. Enter your Link ID\n3. &#8230; \n4. Profit!\n\n\nOpen the link URL by tapping on the widget\n\nYou can change the Walltaker URL using the wrench button\n\nMade by GGnoRE432</string>
   <string name="crop_to_fill">Crop to Fill</string>
-  <string name="linkid">Link ID\nUse the value after https://walltaker.joi.how/links/</string>
+  <string name="linkid">Link ID\nUse the value after https://www.walltaker.com/links/</string>
   <string name="link_id_hint">Link ID</string>
   <string name="current_walltaker_image">Current Walltaker image</string>
   <string name="download_image">Download Image</string>
@@ -41,4 +41,13 @@
   <string name="reaction_ok_icon">👍</string>
   <string name="reaction_horny_icon">😍</string>
   <string name="reaction_came_icon">💦</string>
+  <string name="reconnect">Reconnect</string>
+  <string name="connection_channel">Walltaker Connection</string>
+  <string name="connection_listening">Listening for Walltaker link updates.</string>
+  <string name="connection_paused">Walltaker connection paused</string>
+  <string name="connection_reconnect_hint">Tap to reconnect your widgets.</string>
+  <string name="connection_reconnecting">Reconnecting widgets</string>
+  <string name="connection_start_failed">Unable to start the connection. Open the app and try again.</string>
+  <string name="connection_no_widgets">Add a widget and enter its link ID first.</string>
+  <string name="settings">Settings</string>
 </resources>

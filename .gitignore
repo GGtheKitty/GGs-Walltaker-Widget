@@ -9,7 +9,12 @@
 /.idea/assetWizardSettings.xml
 .DS_Store
 /build
+/app/release/*.apk
 /captures
 .externalNativeBuild
 .cxx
 local.properties
+
+# Android signing keys
+*.jks
+*.keystore

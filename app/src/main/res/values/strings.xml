@@ -34,7 +34,7 @@
   <string name="reaction_love_it">Love it</string>
   <string name="reaction_came">Came</string>
   <string name="api_key_setting_title">API key</string>
-  <string name="api_key_setting_summary">Required for sending reactions</string>
+  <string name="api_key_setting_summary">Required for protected links and sending reactions</string>
   <string name="api_key_required">API Key Required</string>
   <string name="reaction_ok">OK</string>
   <string name="reaction_disgust_icon">😞</string>
@@ -47,6 +47,7 @@
   <string name="connection_paused">Walltaker connection paused</string>
   <string name="connection_reconnect_hint">Tap to reconnect your widgets.</string>
   <string name="connection_reconnecting">Reconnecting widgets</string>
+  <string name="connection_rejected">Link rejected. Check your API key in Settings.</string>
   <string name="connection_start_failed">Unable to start the connection. Open the app and try again.</string>
   <string name="connection_no_widgets">Add a widget and enter its link ID first.</string>
   <string name="settings">Settings</string>

@@ -11,6 +11,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
@@ -20,6 +21,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import androidx.preference.PreferenceManager
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -40,6 +42,13 @@ class WalltakerWebSocketService : Service() {
     private val subscriptions = mutableMapOf<Int, LinkSubscription>()
     private val reconnectTasks = mutableMapOf<Int, Runnable>()
     private val reconnectAttempts = mutableMapOf<Int, Int>()
+    private val rejectedWidgets = mutableSetOf<Int>()
+    private val settingsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == WalltakerSettings.API_KEY_KEY || key == null) {
+                syncSubscriptions(forceReconnect = true)
+            }
+        }
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var connectivityManager: ConnectivityManager
     private var currentNetwork: Network? = null
@@ -75,6 +84,8 @@ class WalltakerWebSocketService : Service() {
         connectivityManager = getSystemService(ConnectivityManager::class.java)
         currentNetwork = connectivityManager.activeNetwork
         connectivityManager.registerDefaultNetworkCallback(networkCallback)
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .registerOnSharedPreferenceChangeListener(settingsListener)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -94,6 +105,8 @@ class WalltakerWebSocketService : Service() {
         GifWidgetAnimator.stopAll()
         VideoWidgetAnimator.stopAll()
         client.dispatcher.executorService.shutdown()
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .unregisterOnSharedPreferenceChangeListener(settingsListener)
         super.onDestroy()
     }
 
@@ -103,6 +116,9 @@ class WalltakerWebSocketService : Service() {
         if (serviceStopping) return
 
         val appWidgetIds = configuredWidgetIds(this).toSet()
+        if (rejectedWidgets.retainAll(appWidgetIds)) {
+            updateConnectionNotification()
+        }
         if (appWidgetIds.isEmpty()) {
             closeAllSubscriptions()
             stopSelf()
@@ -138,9 +154,19 @@ class WalltakerWebSocketService : Service() {
         if (serviceStopping || currentNetwork == null) return
 
         Log.d(TAG, "Opening WebSocket for widget $appWidgetId link $linkId at $cableUrl")
+        val apiKey = WalltakerSettings.apiKey(this).trim()
+
         val request = Request.Builder()
             .url(cableUrl)
             .header("User-Agent", CLIENT_NAME)
+            .apply {
+                if (cableUrl.startsWith("wss://") &&
+                    apiKey.isNotEmpty() &&
+                    apiKey.all { it.code in 33..126 }
+                ) {
+                    header("Authorization", "Bearer $apiKey")
+                }
+            }
             .build()
 
         val listener = object : WebSocketListener() {
@@ -150,7 +176,6 @@ class WalltakerWebSocketService : Service() {
                         webSocket.cancel()
                         return@post
                     }
-                    reconnectAttempts.remove(appWidgetId)
                     val identifier = JSONObject()
                         .put("channel", "LinkChannel")
                         .put("link_id", linkId)
@@ -161,7 +186,6 @@ class WalltakerWebSocketService : Service() {
                         .put("identifier", identifier)
                         .toString()
                     webSocket.send(message)
-                    Log.d(TAG, "Subscribed widget $appWidgetId to Walltaker link $linkId")
                 }
             }
 
@@ -240,6 +264,29 @@ class WalltakerWebSocketService : Service() {
         if (!isCurrentLink(appWidgetId, linkId)) return
         try {
             val envelope = JSONObject(text)
+            when (envelope.optString("type")) {
+                "confirm_subscription" -> {
+                    reconnectAttempts.remove(appWidgetId)
+            
+                    if (rejectedWidgets.remove(appWidgetId)) {
+                        updateConnectionNotification()
+                    }
+            
+                    Log.d(TAG, "Subscribed widget $appWidgetId to Walltaker link $linkId")
+                    return
+                }
+            
+                "reject_subscription" -> {
+                    closeSubscription(appWidgetId)
+            
+                    if (rejectedWidgets.add(appWidgetId)) {
+                        updateConnectionNotification()
+                    }
+            
+                    Log.w(TAG, "Subscription rejected for widget $appWidgetId. Check API key.")
+                    return
+                }
+            }
             val link = envelope.optJSONObject("message") ?: return
             if (!link.optBoolean("success", false)) {
                 Log.d(TAG, link.optString("why", "Walltaker link update was not successful."))
@@ -321,19 +368,52 @@ class WalltakerWebSocketService : Service() {
 
     private fun startForegroundNotification() {
         val manager = notificationManager(this)
+    
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.connection_channel), NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.connection_channel),
+                NotificationManager.IMPORTANCE_LOW
+            )
         )
+    
+        startForeground(
+            NOTIFICATION_ID,
+            connectionNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        )
+    }
+    
+    private fun updateConnectionNotification() {
+        notificationManager(this).notify(
+            NOTIFICATION_ID,
+            connectionNotification()
+        )
+    }
+    
+    private fun connectionNotification(): Notification {
         val openApp = reconnectPendingIntent(this)
-        val notification = Notification.Builder(this, CHANNEL_ID)
+    
+        val status = if (rejectedWidgets.isEmpty()) {
+            R.string.connection_listening
+        } else {
+            R.string.connection_rejected
+        }
+    
+        return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.connection_listening))
+            .setContentText(getString(status))
             .setSmallIcon(android.R.drawable.ic_menu_gallery)
             .setContentIntent(openApp)
-            .addAction(Notification.Action.Builder(null, getString(R.string.reconnect), openApp).build())
+            .addAction(
+                Notification.Action.Builder(
+                    null,
+                    getString(R.string.reconnect),
+                    openApp
+                ).build()
+            )
             .setOngoing(true)
             .build()
-        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     private data class LinkSubscription(
